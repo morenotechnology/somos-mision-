@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { api } from './api';
 import { useAppStore } from './store/useAppStore';
 import WhatsAppWelcome from './components/common/WhatsAppWelcome';
+import NetworkGuide from './components/common/NetworkGuide';
 import './registration-network.css';
 import AppLayout from './components/layout/AppLayout';
 import { canPublish, isSuperadmin } from './utils/permissions';
@@ -85,9 +86,13 @@ function HomeRoute() {
   return isAuthenticated ? <Navigate to="/noticias" replace /> : <Landing previewOnly />;
 }
 
-export default function App() {
+function AppSurfaces() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const guide = location.pathname.replace(/\/+$/, '') === '/guia';
+  const background = guide && location.state?.guideBackground;
   return (
-    <BrowserRouter>
+    <>
       <AuthBootstrap />
       <WhatsAppWelcome />
       <Toaster
@@ -106,7 +111,8 @@ export default function App() {
         }}
       />
       <Suspense fallback={<PageLoader />}>
-        <Routes>
+        <Routes location={background || location}>
+          <Route path="/guia" element={<Landing previewOnly />} />
           <Route path="/" element={<HomeRoute />} />
           <Route path="/home" element={<HomeRoute />} />
           <Route path="/inicio" element={<HomeRoute />} />
@@ -155,6 +161,11 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
-    </BrowserRouter>
+      {guide && <NetworkGuide onDismiss={() => background ? navigate(-1) : navigate('/', { replace:true })} />}
+    </>
   );
+}
+
+export default function App() {
+  return <BrowserRouter><AppSurfaces /></BrowserRouter>;
 }

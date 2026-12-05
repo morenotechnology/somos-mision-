@@ -1,0 +1,51 @@
+.red-guide {
+  position:fixed; inset:0; margin:auto; padding:0; width:min(39rem,calc(100% - 2rem)); max-width:none;
+  border:0; border-radius:22px; color:#122346; background:white; overflow:hidden;
+  max-height:92dvh; box-shadow:0 24px 90px #07162b55;
+}
+.red-guide::backdrop {background:#07152bc2}
+.red-guide__sheet {display:flex; flex-direction:column; max-height:92dvh}
+.red-guide__cover {position:relative; flex:none; padding:22px 26px; color:white; background:#0d193e linear-gradient(95deg,#101e40 30%,transparent 110%)}
+.red-guide__cover::before {content:""; position:absolute;inset:0;pointer-events:none; background:linear-gradient(90deg,#101e40 41%,#101e4077 76%),url('/media/colombia-red-dorada-mobile.jpg') right 43% / 60% auto no-repeat}
+.red-guide__cover>* {position:relative}
+.red-guide__cover>svg {color:#f6ce58}
+.red-guide__cover h2 {font-weight:850;color:white;font-size:clamp(1.8rem,4vw,2.4rem);letter-spacing:-.04em;line-height:1.12;margin:9px 0 5px}
+.red-guide__cover p {font-size:.87rem;color:#e6eaf4}
+.red-guide__cover .red-guide__close {position:absolute; top:12px; right:12px; z-index:1; width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#0a193add;border:1px solid #ffffff59;color:white}
+.red-guide__tabs {display:flex;flex:none;overflow:auto;border-bottom:1px solid #dae0ea;padding:0 20px;gap:12px}
+.red-guide__tabs button {border-bottom:3px solid transparent;padding:13px 8px 10px;min-height:46px;font-size:.87rem;font-weight:650;color:#485774;white-space:nowrap}
+.red-guide__tabs button[aria-selected=true] {color:#112252;border-color:#d29e15}
+.red-guide__read {min-height:0;overflow:auto;overscroll-behavior:contain;padding:22px 26px 12px}
+.red-guide__read h3 {font-size:1.35rem;line-height:1.2;font-weight:800;letter-spacing:-.025em}
+.red-guide__intro,.red-guide dd,.red-guide__note {color:#475672;font-size:.92rem;line-height:1.52}
+.red-guide__intro {margin:.4rem 0 1rem}
+.red-guide dl>div {position:relative;padding:12px 0 12px 40px;border-top:1px solid #e3e7ef}
+.red-guide dt {font-size:.98rem;line-height:1.4}
+.red-guide dt svg,.red-guide__xp {position:absolute;left:0;top:15px;color:#293d75}
+.red-guide dd {margin:3px 0 0}
+.red-guide [role=tabpanel]:last-child dl>div {padding-left:66px}
+.red-guide__xp {top:12px;font-size:1.05rem;font-weight:820;letter-spacing:-.035em;color:#755309;background:#fff5ce;border-radius:6px;padding:2px 6px}
+.red-guide__xp small {font-size:.61rem;letter-spacing:0}
+.red-guide__note {display:flex;align-items:flex-start;gap:7px;margin:.3rem 0}
+.red-guide__note svg {flex:none;margin-top:2px}
+.red-guide__foot {display:flex;flex:none;align-items:center;justify-content:space-between;border-top:1px solid #dce1eb;padding:10px 26px;gap:8px}
+.red-guide__foot span {font-size:.8rem;color:#52627a;font-variant-numeric:tabular-nums}
+.red-guide__foot button {background:#152751;color:white;border-radius:10px;padding:10px 16px;min-height:44px;font-size:.87rem;font-weight:700}
+.network-guide-link {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;color:#193859;font-size:.86rem;font-weight:740;text-decoration:underline;text-underline-offset:4px}
+.network-invite .network-invite__links {display:flex;align-items:center;gap:1rem;flex:0 1 auto;flex-wrap:wrap}
+.network-invite__links .network-action {margin-left:0}
+.red-guide :focus-visible,.network-guide-link:focus-visible {outline:3px solid #ab8015;outline-offset:-3px}
+@media(max-width:540px) {
+  .red-guide {width:100%;margin:auto 0 0;border-radius:20px 20px 0 0}
+  .red-guide__sheet,.red-guide {max-height:94dvh}
+  .red-guide__foot {padding:9px 18px max(10px,env(safe-area-inset-bottom))}
+  .red-guide__read,.red-guide__cover {padding-left:20px;padding-right:20px}
+  .red-guide__tabs {gap:5px;padding:0 12px}
+  .network-invite .network-invite__links {flex-basis:100%}
+}
+@media(max-height:490px) {
+  .red-guide__cover {padding:10px 18px}
+  .red-guide__cover>svg,.red-guide__cover p {display:none}
+  .red-guide__cover h2 {margin:4px 42px 4px 0}
+  .red-guide__cover .red-guide__close {top:5px}
+}

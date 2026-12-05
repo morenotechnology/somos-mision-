@@ -5,6 +5,7 @@ import { referralCode } from '../utils/referral';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   CheckCircle,
   Lock,
   Mail,
@@ -15,6 +16,8 @@ import {
 import toast from 'react-hot-toast';
 import { api } from '../api';
 import ChurchPicker from '../components/common/ChurchPicker';
+import GuideLink from '../components/common/GuideLink';
+import { churchDisplayName } from '../utils/churchDisplayName';
 import BrandLogo from '../components/common/BrandLogo';
 import { useAppStore } from '../store/useAppStore';
 
@@ -29,17 +32,17 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function RegisterBrandPanel() {
   return (
     <aside className="auth-brand-panel auth-brand-panel-register">
-      <img src="/hero-map.png" alt="" aria-hidden="true" className="auth-brand-map" />
+      <img src="/media/colombia-red-dorada.jpg" alt="" aria-hidden="true" className="auth-brand-map" />
       <div className="auth-brand-overlay" />
       <div className="auth-brand-content">
-        <button type="button" className="auth-brand-lockup" aria-label="Misiones Nacionales">
+        <div className="auth-brand-lockup">
           <span><BrandLogo decorative /></span>
           <strong>Misiones Nacionales</strong>
-        </button>
+        </div>
         <div className="auth-brand-copy">
-          <p>Registro nacional</p>
-          <h2>Crea tu cuenta y activa tu perfil de multiplicador.</h2>
-          <span>Completa tus datos para unirte a la red y comenzar a participar desde tu iglesia local.</span>
+          <p>Red de los 5000 Amigos</p>
+          <h2>Tu iglesia en la red.</h2>
+          <span>Conecta con Misiones Nacionales desde tu congregación.</span>
         </div>
       </div>
     </aside>
@@ -146,10 +149,10 @@ export default function Register() {
       <RegisterBrandPanel />
       <section className="auth-form-panel">
         <motion.div initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }} className="auth-card auth-card-register">
-          <button type="button" onClick={() => navigate('/')} className="auth-back-button">
+          <div className="register-toplinks"><button type="button" onClick={() => navigate('/')} className="auth-back-button">
             <ArrowLeft size={16} />
             Volver al inicio
-          </button>
+          </button><GuideLink className="network-guide-link"><BookOpen size={17}/> Guía de la red</GuideLink></div>
 
           <div className="auth-mobile-brand">
             <span><BrandLogo decorative /></span>
@@ -157,12 +160,12 @@ export default function Register() {
           </div>
 
           <div className="auth-card-header">
-            <p className="auth-eyebrow">{invitation ? 'Uno trae uno · Registro por invitación' : 'Nuevo perfil'}</p>
-            <h1>Únete a la red</h1>
-            <p>Completa tu información para crear tu cuenta de multiplicador o pastor/directivo.</p>
+            {invitation && <p className="auth-eyebrow">Uno trae uno · Registro por invitación</p>}
+            <h1>{['Únete a la red','Encuentra tu iglesia','Tu participación'][step]}</h1>
+            <p>{['Crea tu cuenta para participar desde tu congregación.','Elige la sede a la que asistes en el directorio oficial.','Confirma cómo participarás desde tu iglesia.'][step]}</p>
           </div>
 
-          <div className="auth-stepper">
+          <nav className="registro-steps" aria-label="Pasos del registro">
             {steps.map((item, index) => {
               const active = index === step;
               const done = index < step;
@@ -174,15 +177,15 @@ export default function Register() {
                     if (index <= step) setStep(index);
                   }}
                   disabled={index > step}
+                  aria-current={active ? 'step' : undefined}
                   className={`${active ? 'is-active' : ''} ${done ? 'is-done' : ''}`}
                 >
                   <span>{done ? <CheckCircle size={15} /> : index + 1}</span>
                   <strong>{item.label}</strong>
-                  <small>{item.desc}</small>
                 </button>
               );
             })}
-          </div>
+          </nav>
 
           <AnimatePresence mode="wait">
             <motion.div key={step} initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -14 }} transition={{ duration: 0.24 }} className="auth-form">
@@ -209,7 +212,7 @@ export default function Register() {
                 {form.role === 'pastor' && <fieldset className="pastor-confirm"><legend>¿Eres pastor?</legend><p>El equipo de superadministración verificará tu solicitud. Mientras tanto puedes participar como multiplicador.</p>
                 <label><input type="radio" name="pastor" checked={pastorChoice==='yes'} onChange={()=>setPastorChoice('yes')}/> Sí, solicito la verificación</label>
                 <label><input type="radio" name="pastor" checked={pastorChoice==='no'} onChange={()=>setPastorChoice('no')}/> No, registrarme como multiplicador</label></fieldset>}
-                <small>{church?.nombre} · {church?.city} · Distrito {church?.district}</small>
+                <small className="registro-resumen">{churchDisplayName(church?.nombre)} · {churchDisplayName(church?.city)} · Distrito {church?.district}</small>
               </>}
             </motion.div>
           </AnimatePresence>
@@ -221,7 +224,7 @@ export default function Register() {
             </button>
 
             {step < steps.length - 1 ? (
-              <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.985 }} type="button" onClick={() => validateStep() && setStep((value) => value + 1)} className="auth-submit-button is-compact">
+              <motion.button whileHover={{ y: -1 }} whileTap={{ scale: 0.985 }} type="button" disabled={step===1 && !church} onClick={() => validateStep() && setStep((value) => value + 1)} className="auth-submit-button is-compact">
                 Continuar
                 <ArrowRight size={17} />
               </motion.button>

@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X, BookOpen, Trophy, Target, User, Settings, Zap, MessageCircle, ExternalLink, Info, SquarePen } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
@@ -11,10 +11,12 @@ const navItems = [
   { to: '/missions',  icon: Target,          label: 'Misiones' },
   { to: '/profile',   icon: User,            label: 'Mi Perfil' },
   { to: '/saber-mas', icon: Info, label: 'Ver más' },
+  { to: '/guia', icon: BookOpen, label: 'Guía de la red' },
 ];
 const VIP_WHATSAPP_URL = 'https://chat.whatsapp.com/G2Al7tjnAao6k1I4swB5mv?s=hd&p=i&mlu=4';
 
 export default function MobileSidebar() {
+  const location = useLocation();
   const { mobileSidebarOpen, setMobileSidebar, currentUser } = useAppStore();
 
   return (
@@ -59,6 +61,7 @@ export default function MobileSidebar() {
                 <NavLink
                   key={to}
                   to={to}
+                  state={to==='/guia' ? {guideBackground:location} : undefined}
                   onClick={() => setMobileSidebar(false)}
                   className={({ isActive }) =>
                     `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition

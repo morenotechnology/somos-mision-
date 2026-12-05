@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   BookOpen, Trophy, Target, User, Settings,
@@ -15,6 +15,7 @@ const navItems = [
   { to: '/missions',  icon: Target,          label: 'Misiones'  },
   { to: '/profile',   icon: User,            label: 'Perfil'    },
   { to: '/saber-mas', icon: Info, label: 'Ver más' },
+  { to: '/guia', icon: BookOpen, label: 'Guía de la red' },
 ];
 
 const adminItems = [
@@ -25,6 +26,7 @@ const VIP_WHATSAPP_URL = 'https://chat.whatsapp.com/G2Al7tjnAao6k1I4swB5mv?s=hd&
 export default function Sidebar() {
   const { currentUser, sidebarOpen, toggleSidebar, logout } = useAppStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const collapsed = !sidebarOpen;
   const progress  = currentUser ? xpProgress(currentUser.xp, currentUser.level) : 0;
 
@@ -88,7 +90,7 @@ export default function Sidebar() {
       {/* ── Nav ──────────────────────────────────────────────────────── */}
       <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
         {[...navItems.slice(0, 1), ...(canPublish(currentUser) ? [{ to: '/publicar', icon: SquarePen, label: 'Publicar' }] : []), ...navItems.slice(1)].map(({ to, icon: Icon, label }, i) => (
-          <NavLink key={to} to={to}>
+          <NavLink key={to} to={to} aria-label={label} aria-haspopup={to==='/guia' ? 'dialog' : undefined} state={to==='/guia' ? {guideBackground:location} : undefined}>
             {({ isActive }) => (
               <motion.div
                 initial={{ opacity: 0, x: -8 }}

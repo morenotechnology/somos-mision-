@@ -1,5 +1,8 @@
 {
   "functions": { "api/social-preview.js": { "maxDuration": 30 }, "api/social-cover.js": { "maxDuration": 30 } },
+  "redirects": [
+    {"source":"/assets/Guia-Red-5000-Amigos-YCrsjngM.pdf","destination":"/guia","permanent":false}
+  ],
   "rewrites": [
     {
       "source": "/((?!api/).*)",

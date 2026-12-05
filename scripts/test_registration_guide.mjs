@@ -1,0 +1,67 @@
+// Use an isolated browser against a local mock build; never submits the registration.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdir } from 'node:fs/promises';
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright-core');
+const base = new URL(process.env.UI_TEST_URL || 'http://127.0.0.1:5196');
+assert.ok(['localhost','127.0.0.1'].includes(base.hostname));
+const output = '.impeccable/review';
+await mkdir(output,{recursive:true});
+const browser = await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH});
+try {
+  for (const [mode,width,height] of [['mobile',390,844],['desktop',1440,900]]) {
+    const page = await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+    const errors = [];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(new URL('/register?ref=test',base).href);
+    await page.getByRole('button',{name:'Ahora no'}).click();
+    await page.getByLabel('Nombre completo').fill('Prueba local');
+    await page.getByLabel('Correo electrónico').fill('prueba@example.invalid');
+    await page.getByLabel('Teléfono / WhatsApp').fill('3000000000');
+    await page.getByLabel('Contraseña').fill('solo-prueba-local');
+    const next = page.getByRole('button',{name:'Continuar',exact:true});
+    await next.click();
+    const search = page.getByRole('searchbox');
+    await search.waitFor();
+    assert.ok(await next.isDisabled());
+    await search.fill('cabecera del llano');
+    const rows = page.locator('.sede-results button');
+    await rows.first().waitFor();
+    const district = await rows.first().locator('.sede-district').textContent();
+    await page.getByLabel('Filtrar por distrito').selectOption(district.replace('Distrito ',''));
+    await page.screenshot({path:output+'/iglesias-'+mode+'.png'});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.getByRole('link',{name:'Guía de la red'}).click();
+    await page.getByRole('dialog',{name:'Guía de la red'}).waitFor();
+    const first = page.getByRole('tab',{name:'Primeros pasos'});
+    await first.focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.getByRole('tab',{name:'Pastores'}).getAttribute('aria-selected'),'true');
+    await page.keyboard.press('End');
+    await page.getByRole('heading',{name:'Qué suma puntos'}).waitFor();
+    assert.ok(await page.getByRole('tabpanel').getByText('400 XP',{exact:true}).isVisible());
+    await page.screenshot({path:output+'/guia-'+mode+'.png'});
+    await page.keyboard.press('Escape');
+    await search.waitFor();
+    assert.match(page.url(),/register\?ref=test/);
+    assert.equal(await search.inputValue(),'cabecera del llano');
+    assert.equal(await page.getByLabel('Filtrar por distrito').inputValue(),district.replace('Distrito ',''));
+    await rows.first().click();
+    await page.getByText('Sede seleccionada').waitFor();
+    assert.ok(await next.isEnabled());
+    await page.getByRole('button',{name:'Cambiar iglesia'}).click();
+    assert.equal(await search.inputValue(),'cabecera del llano');
+    await rows.first().click();
+    await next.click();
+    await page.getByRole('combobox',{name:'¿Cómo participas en la red?'}).selectOption('pastor');
+    await page.getByLabel('Sí, solicito la verificación').waitFor();
+    await page.goto(new URL('/guia',base).href);
+    await page.getByRole('dialog',{name:'Guía de la red'}).waitFor();
+    assert.equal(await page.locator('dialog[open]').count(),1);
+    await page.getByRole('button',{name:'Cerrar guía',exact:true}).click();
+    await page.waitForURL(url=>url.pathname==='/');
+    assert.deepEqual(errors,[]);
+    await page.close();
+    console.log(mode+': directorio, selección, guía, borrador y verificación pastoral OK');
+  }
+} finally { await browser.close(); }
