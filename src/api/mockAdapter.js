@@ -21,6 +21,7 @@ import {
 } from '../data/mockData';
 import { ApiError } from './httpClient';
 import { missionWeekStart } from '../utils/missionWeek';
+import { officialChurches } from '../utils/churchCatalog';
 import { referralXP } from '../utils/referral';
 
 const delay = Number(import.meta.env.VITE_MOCK_LATENCY_MS || 120);
@@ -163,15 +164,6 @@ function getUser(payload = {}) {
   return state.users.find((user) => user.email === payload.email) || state.users.find((user) => user.email === roleMap[role]) || state.users[0];
 }
 
-function resolveRegisterRole(payload = {}) {
-  if (payload.role === 'pastor' && ['IPUC2026MISION', 'ADMIN2026MISION'].includes(payload.accessKey)) return 'pastor';
-  return 'multiplicador';
-}
-
-function resolveCanPublish(payload = {}) {
-  return payload.role === 'admin' || payload.accessKey === 'ADMIN2026MISION';
-}
-
 function normalizeSocialUsername(value = '') {
   const cleaned = String(value || '').trim().replace(/^@+/, '');
   return cleaned ? `@${cleaned}` : '';
@@ -253,7 +245,7 @@ export function createMockApi() {
   return {
     health: () => resolve({ app: 'Somos Misión local mock', status: 'ok' }),
     community: {
-      getStats: () => resolve({ activeMultipliers: state.users.filter((user) => user.role === 'multiplicador' && user.active !== false).length }),
+      getStats: () => resolve({ activeMultipliers: state.users.filter((user) => ['multiplicador','pastor'].includes(user.role) && user.active !== false).length }),
     },
     bootstrap: () => resolve({ badges, coordinations, districts, globalMetrics, regions, schemaMetrics }),
     schema: () => resolve(schemaTables),
@@ -270,10 +262,9 @@ export function createMockApi() {
       },
       register: async (payload) => {
         if (state.users.some(user => user.email?.toLowerCase() === payload.email?.trim().toLowerCase())) throw new ApiError('Ya existe una cuenta con ese correo.', 400);
-        const role = resolveRegisterRole(payload);
-        const selectedCongregation = payload.congregationId
-          ? state.congregaciones.find((item) => String(item.id) === String(payload.congregationId))
-          : null;
+        const role = 'multiplicador';
+        const selectedCongregation = (await officialChurches()).find(c=>c.id===payload.congregationId);
+        if (!selectedCongregation) throw new ApiError('Selecciona una iglesia del directorio.',400);
         const user = {
           id: `u${state.users.length + 1}`,
           schemaId: crypto.randomUUID(),
@@ -281,10 +272,11 @@ export function createMockApi() {
           email: payload.email,
           phone: payload.phone || '',
           role,
-          canPublish: resolveCanPublish({ ...payload, role }),
-          region: payload.region || regionFromDistrict(payload.district) || 'r3',
-          district: payload.district || 'd5',
-          congregation: selectedCongregation?.nombre || payload.congregation || 'Misiones Nacionales',
+          canPublish: false,
+          pastorStatus: payload.pastorRequested ? 'pending' : null,
+          region: regionFromDistrict('d'+selectedCongregation.district),
+          district: 'd'+selectedCongregation.district,
+          congregation: selectedCongregation.nombre,
           congregationId: selectedCongregation?.id || null,
           xp: 0,
           level: 1,
@@ -304,19 +296,6 @@ export function createMockApi() {
         state.users.push(user);
         const inviter = payload.referralCode && state.users.find(item => item.referralCode === payload.referralCode && item.active !== false);
         if (inviter) user.inviterId = inviter.id;
-        if (payload.congregation && !selectedCongregation) {
-          state.congregaciones.push({
-            id: state.congregaciones.length + 101,
-            region_id: payload.region || regionFromDistrict(payload.district) || 'r3',
-            district_id: payload.district || 'd5',
-            nombre: payload.congregation,
-            direccion: '',
-            descripcion: 'Congregación registrada desde la beta.',
-            redes_sociales: {},
-            es_punto_blanco: false,
-            portada_url: '/hero-map.png',
-          });
-        }
         state.currentUser = user;
         return resolve({ user, session: { access_token: `local-mock-${user.role}`, token_type: 'Bearer' }, needsEmailConfirmation: false, betaPosition: state.users.length, betaTotal: 500 });
       },
@@ -418,6 +397,18 @@ export function createMockApi() {
     },
 
     admin: {
+      assignLegacyChurch: async (member,id) => {
+        if(state.currentUser?.role!=='admin' || state.currentUser.active===false) throw new ApiError('Solo superadmin.',403);
+        const u=state.users.find(x=>x.id===member), c=(await officialChurches()).find(x=>x.id===id);
+        if (!u || Number(u.congregationId)<0 || !c) throw new ApiError('No se puede asignar la sede.',409);
+        Object.assign(u,{congregationId:c.id,congregation:c.nombre,district:'d'+c.district,region:regionFromDistrict('d'+c.district)});return resolve(true);
+      },
+      reviewPastor: (member,approve) => {
+        if (state.currentUser?.role!=='admin' || state.currentUser.active===false) throw new ApiError('Solo superadmin.',403);
+        const user=state.users.find(u=>u.id===member && u.pastorStatus==='pending' && u.role==='multiplicador' && u.active!==false);
+        if (!user) throw new ApiError('La solicitud ya no está pendiente.',409);
+        user.pastorStatus=approve?'approved':'rejected'; if(approve) user.role='pastor'; return resolve(true);
+      },
       followup: (kind) => {
         if (state.currentUser?.role !== 'admin' || state.currentUser.active === false) throw new ApiError('Solo superadmin.',403);
         return resolve(kind === 'contacts' ? [...state.outreach.values()] : state.users.filter(u => u.inviterId).map(u => ({
@@ -468,7 +459,9 @@ export function createMockApi() {
         return resolve(searchRows(rows, params));
       },
       get: (id) => resolve(state.perfiles.find((profile) => profile.id === id)),
-      update: (id, payload) => {
+      update: async (id, payload) => {
+        const church=payload.congregationId && (await officialChurches()).find(c=>c.id===payload.congregationId);
+        if (payload.congregationId && !church) throw new ApiError('Selecciona una iglesia del directorio.',400);
         const index = state.perfiles.findIndex((profile) => profile.id === id);
         if (index >= 0) state.perfiles[index] = { ...state.perfiles[index], ...payload };
         const userIndex = state.users.findIndex((user) => user.schemaId === id || user.id === id);
@@ -480,7 +473,7 @@ export function createMockApi() {
             ...state.users[userIndex],
             ...(payload.name ? { name: payload.name } : {}),
             ...(payload.phone ? { phone: payload.phone } : {}),
-            ...(payload.congregation ? { congregation: payload.congregation } : {}),
+            ...(church ? { congregation: church.nombre, congregationId:church.id, district:'d'+church.district, region:regionFromDistrict('d'+church.district) } : {}),
             ...(payload.region ? { region: payload.region } : {}),
             ...(payload.district ? { district: payload.district } : {}),
             ...(hasCompletionPayload

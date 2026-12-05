@@ -21,7 +21,9 @@ test('a profile photo follows its author into previous comments and replies; ref
     assert.equal(html.split(photo).length - 1,2);
     const {code} = await api.perfiles.referral();
     await api.auth.logout();
-    const registration = {name:'Prueba',email:'new@example.invalid',referralCode:code};
+    const {officialChurches} = await vite.ssrLoadModule('/src/utils/churchCatalog.js');
+    const [church] = await officialChurches();
+    const registration = {congregationId:church.id,name:'Prueba',email:'new@example.invalid',referralCode:code};
     await api.auth.register(registration);
     await assert.rejects(api.auth.register(registration));
     const [publication] = await api.content.list({});

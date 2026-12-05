@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { api } from './api';
 import { useAppStore } from './store/useAppStore';
+import WhatsAppWelcome from './components/common/WhatsAppWelcome';
+import './registration-network.css';
 import AppLayout from './components/layout/AppLayout';
 import { canPublish, isSuperadmin } from './utils/permissions';
 
@@ -87,6 +89,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthBootstrap />
+      <WhatsAppWelcome />
       <Toaster
         position="top-right"
         toastOptions={{

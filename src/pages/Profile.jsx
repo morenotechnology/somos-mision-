@@ -8,6 +8,7 @@ import { api } from '../api';
 import { formatNumber, getLevelTitle, xpProgress, xpToNextLevel } from '../utils/helpers';
 import { LucideIcon } from '../components/common/LucideIcon';
 import BadgeEmblem from '../components/common/BadgeEmblem';
+import ChurchPicker from '../components/common/ChurchPicker';
 import MemberPhoto from '../components/common/MemberPhoto';
 import MemberReferral from '../components/common/MemberReferral';
 import { prepareMemberPhoto } from '../utils/memberPhoto';
@@ -27,6 +28,8 @@ export default function Profile() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [personalSaving, setPersonalSaving] = useState(false);
   const [photoSaving, setPhotoSaving] = useState(false);
+  const [church, setChurch] = useState(null);
+  const [editingChurch,setEditingChurch] = useState(false);
   const [personalForm, setPersonalForm] = useState({ name: '', phone: '', congregation: '' });
   const [profileForm, setProfileForm] = useState({
     hasChurchRole: '',
@@ -96,14 +99,16 @@ export default function Profile() {
       toast.error('Escribe tu nombre completo.');
       return;
     }
+    if (editingChurch && !church) { toast.error('Elige una iglesia del directorio.'); return; }
     setPersonalSaving(true);
     try {
       const updatedUser = await api.perfiles.update(user.id, {
         name: personalForm.name.trim(),
         phone: personalForm.phone.trim(),
-        congregation: personalForm.congregation.trim(),
+        congregationId: editingChurch ? church.id : undefined,
       });
       setCurrentUser(updatedUser);
+      setEditingChurch(false); setChurch(null);
       toast.success('Datos personales actualizados.');
     } catch (error) {
       toast.error(error.message || 'No se pudieron guardar tus datos.');
@@ -132,9 +137,6 @@ export default function Profile() {
       const updatedUser = await api.perfiles.update(user.id, {
         name: user.name,
         phone: user.phone,
-        congregation: user.congregation,
-        region: user.region,
-        district: user.district,
         hasChurchRole: profileForm.hasChurchRole === 'yes',
         position: profileForm.hasChurchRole === 'yes' ? profileForm.position.trim() : '',
         socialUsername: normalizeSocialUsername(profileForm.socialUsername),
@@ -189,7 +191,7 @@ export default function Profile() {
 
           <div className="profile-meta-grid">
             <span><MapPin size={14} />{user.regionName}</span>
-            <span><Building size={14} />{user.congregation}</span>
+            <span><Building size={14} />{user.congregation}</span>{user.pastorStatus==='pending' && <span>Verificación pastoral pendiente</span>}{user.pastorStatus==='rejected' && <span>Solicitud pastoral no aprobada · Multiplicador</span>}
           </div>
 
           <div className="profile-progress-pro">
@@ -236,7 +238,7 @@ export default function Profile() {
           <label><span>Nombre completo</span><input value={personalForm.name} onChange={(event) => setPersonalForm((form) => ({ ...form, name: event.target.value }))} autoComplete="name" /></label>
           <label><span><Mail size={13} /> Correo</span><input value={user.email || ''} readOnly aria-readonly="true" /></label>
           <label><span><Phone size={13} /> Celular / WhatsApp</span><input value={personalForm.phone} onChange={(event) => setPersonalForm((form) => ({ ...form, phone: event.target.value }))} inputMode="tel" autoComplete="tel" placeholder="Tu número de contacto" /></label>
-          <label><span><Building size={13} /> Congregación</span><input value={personalForm.congregation} onChange={(event) => setPersonalForm((form) => ({ ...form, congregation: event.target.value }))} placeholder="Tu congregación" /></label>
+          <div><strong>Congregación</strong>{editingChurch ? <><ChurchPicker previous={user.congregation} value={church} onChange={setChurch}/><button type="button" onClick={()=>{setEditingChurch(false);setChurch(null);}}>Cancelar cambio</button></> : <p>{user.congregation || 'Sin asignar'} · <button type="button" className="underline" onClick={()=>setEditingChurch(true)}>{Number(user.congregationId)<0 ? 'Cambiar iglesia' : 'Confirmar mi iglesia'}</button></p>}</div>
           <div className="profile-personal-readonly"><span><MapPin size={13} /> Región / distrito</span><strong>{user.regionName} · {user.districtName}</strong></div>
           <div className="profile-personal-readonly"><span><Briefcase size={13} /> Rol</span><strong>{roleLabel[user.role] || 'Multiplicador'}</strong></div>
           <div className="profile-personal-actions"><span>Tu información queda centralizada en este perfil.</span><button type="submit" disabled={personalSaving}><Save size={15} />{personalSaving ? 'Guardando...' : 'Guardar datos'}</button></div>

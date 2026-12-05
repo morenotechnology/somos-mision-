@@ -10,9 +10,12 @@ import { useAppStore } from '../store/useAppStore';
 import { useFollowup } from '../components/admin/useFollowup';
 import { OutreachControl, ReferralReport } from '../components/admin/NetworkFollowup';
 import { directoryGroup, directoryGroups, groupDimensions, invitationUrl } from '../utils/communityDirectory';
+import ChurchReview from '../components/admin/ChurchReview';
 import './admin-export.css';
 
 const adminTabs = [
+  { id: 'churches',label:'Iglesias por confirmar',icon:Users },
+  { id: 'pastors', label: 'Verificar pastores', icon: Shield },
   { id: 'analytics', label: 'Analítica', icon: BarChart2 },
   { id: 'content', label: 'Contenido', icon: BookOpen },
   { id: 'users', label: 'Usuarios', icon: Users },
@@ -57,6 +60,13 @@ function normalizeAdminUser(user = {}) {
 }
 
 export default function Admin() {
+  const [reviewing,setReviewing] = useState(null);
+  async function reviewPastor(u, approve) {
+    if(reviewing || !window.confirm((approve?'¿Verificar como pastor a ':'¿No aprobar la solicitud de ')+u.name+'?')) return;
+    setReviewing(u.id);
+    try { await api.admin.reviewPastor(u.id,approve); setPayload(p=>({...p, users:p.users.map(x=>x.id===u.id?{...x,pastorStatus:approve?'approved':'rejected',role:approve?'pastor':'multiplicador'}:x)})); toast.success('Solicitud revisada.'); }
+    catch(e){toast.error(e.message || 'No se pudo guardar la decisión.');} finally {setReviewing(null);}
+  }
   const [dimension, setDimension] = useState('region');
   const [groupFilter, setGroupFilter] = useState(null);
   const [tab, setTab] = useState('users');
@@ -180,6 +190,11 @@ export default function Admin() {
         ))}
       </div>}
 
+      {!loading && !loadError && tab==='churches' && <ChurchReview users={payload.users} onAssigned={async(id,church)=>{
+        setPayload(p=>({...p,users:p.users.map(u=>u.id===id?{...u,congregationId:church.id,congregation:church.nombre,district:'d'+church.district,districtName:'Distrito '+church.district}:u)}));
+        try { const users=await api.perfiles.list({sort:'registered_desc'});setPayload(p=>({...p,users:users.map(normalizeAdminUser)})); } catch {toast.error('La sede se guardó. Actualiza el panel para refrescar la región.');}
+      }}/>}
+      {!loading && !loadError && tab === 'pastors' && <section className="card p-5"><h3 className="font-bold">Solicitudes pastorales</h3><p>Verifica la identidad y la congregación antes de aprobar. La aprobación no concede permisos editoriales.</p>{!payload.users.some(u=>u.pastorStatus==='pending' && u.active!==false) && <p className="mt-4">No hay solicitudes pendientes.</p>}{payload.users.filter(u=>u.pastorStatus==='pending' && u.active!==false).map(u=><div key={u.id} className="pastor-review"><div><strong>{u.name}</strong><p>{u.congregation} · {u.districtName}</p><small>{u.email}</small></div><button type="button" disabled={!!reviewing} onClick={()=>reviewPastor(u,true)}>Verificar pastor</button><button type="button" disabled={!!reviewing} onClick={()=>reviewPastor(u,false)}>No aprobar</button></div>)}</section>}
       {!loading && !loadError && tab === 'analytics' && payload.metrics && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

@@ -1,0 +1,15 @@
+.church-picker,.church-selected,.pastor-confirm {display:grid;gap:.7rem;color:#22304a;min-width:0}
+.church-picker>label,.church-selected>strong,.pastor-confirm legend{font-weight:700}
+.church-picker>input,.church-picker select{background:#fff;border:1px solid #a6b0c2;border-radius:.7rem;padding:.7rem;width:100%;font:inherit;color:inherit}
+.church-picker small,.church-selected small{display:block;color:#445572}
+.church-option,.church-selected,.pastor-confirm{border:1px solid #c9d2df;border-radius:.7rem;padding:.85rem;background:#f6f8fc}
+.church-picker .church-option{text-align:left;font-size:.9rem}.church-option:hover,.church-option:focus-visible{border-color:#273c86;background:#eef2ff}
+.church-selected button,.church-picker>button:not(.church-option){text-align:left;text-decoration:underline;color:#18296f}
+.pastor-confirm label,.network-dialog label{display:flex;align-items:center;gap:.6rem;padding:.45rem 0}.pastor-confirm input,.network-dialog input{width:1rem;height:1rem;accent-color:#203783}
+.pastor-review{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;border-top:1px solid #dce2eb;margin-top:1rem;padding-top:1rem}.pastor-review div{flex:1 1 220px}.pastor-review button,.network-dialog button:not(.network-close){padding:.65rem .8rem;border-radius:.6rem;font-weight:650;color:#1c306d;background:#edf2f7}.pastor-review button:disabled{opacity:.6}
+.network-invite,.network-dialog{color:#102d34;background:#edf7f2}.network-invite{display:flex;gap:1.15rem;align-items:center;justify-content:center;flex-wrap:wrap;padding:clamp(1.6rem,4vw,3rem) max(1.2rem,5vw)}
+.network-invite h2,.network-dialog h2{font-weight:800;line-height:1.15;letter-spacing:-.025em;font-size:1.5rem;margin:0 0 .35rem;color:#103c35}
+.network-invite p,.network-dialog p{color:#36594f;line-height:1.5}.network-invite>svg,.network-dialog>svg{color:#126852}
+.network-action{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;padding:.75rem 1.1rem;background:#0c5545;color:white!important;border-radius:.7rem;text-decoration:none;font-weight:700}.network-action:hover{background:#083c31}
+.network-dialog{position:fixed;inset:0;margin:auto;border:0;border-radius:1rem;padding:1.75rem;width:min(26rem,calc(100% - 2rem));max-height:90dvh;box-shadow:0 16px 65px #07142145}.network-dialog::backdrop{background:#09142780}.network-dialog h2{margin:.85rem 1rem .65rem 0}.network-dialog label{font-size:.9rem;margin:1rem 0}.network-dialog>div{display:flex;gap:.5rem;flex-wrap:wrap}.network-close{position:absolute;right:.6rem;top:.6rem;display:grid;place-items:center;width:44px;height:44px}
+@media(max-width:540px){.network-invite{justify-content:flex-start}.network-invite>div{flex:1 1 78%}.network-invite .network-action{margin-left:3.1rem}}

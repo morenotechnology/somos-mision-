@@ -1,4 +1,6 @@
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
+const officialRows=JSON.parse(readFileSync(new URL('../src/data/ipuc-catalog.json',import.meta.url),'utf8'));
 import { randomUUID } from 'node:crypto';
 import {
   actividad_xp,
@@ -278,15 +280,14 @@ async function handleAuth(req, res, segments) {
   }
 
   if (req.method === 'POST' && segments[1] === 'register') {
-    const requestedRole = body.role || body.rol || 'multiplicador';
-    const role = requestedRole === 'pastor' && body.accessKey === 'MISION2026NACIONAL'
-      ? 'pastor'
-      : 'multiplicador';
+    const church=officialRows.find(row=>row[0]===body.congregationId);
+    if (!church) return json(res,400,{ok:false,error:'Selecciona una iglesia del directorio.'});
+    const role='multiplicador';
     const id = `u${db.users.length + 1}`;
     const schemaId = randomUUID();
     const name = body.name || body.nombre_completo || 'Nuevo Embajador';
     const email = body.email || `usuario-${Date.now()}@misiones.org`;
-    const congregationName = body.congregation || body.congregacion_nombre || body.congregacion || 'Misiones Nacionales';
+    const congregationName=church[2];
 
     const user = {
       id,
@@ -294,10 +295,11 @@ async function handleAuth(req, res, segments) {
       name,
       email,
       role,
-      region: body.region || 'r3',
-      district: body.district || body.distrito_id || 'd5',
+      pastorStatus: body.pastorRequested===true ? 'pending' : null,
+      region: districts.find(d=>d.id==='d'+church[1])?.regionId || '',
+      district: 'd'+church[1],
       congregation: congregationName,
-      congregationId: Number(body.congregacion_id || 108),
+      congregationId: church[0],
       xp: 100,
       level: 1,
       streak: 0,
@@ -411,6 +413,7 @@ async function handleTable(req, res, route, id, query) {
   const config = tableRoutes[route];
   if (!config) return notFound(res);
 
+  if (route==='congregaciones' && req.method!=='GET') return json(res,403,{ok:false,error:'El directorio es de solo lectura.'});
   const rows = db[config.key];
   if (!Array.isArray(rows)) return notFound(res);
 
@@ -490,7 +493,7 @@ async function router(req, res) {
         codigos_roles: db.codigos_roles,
         coordinations: db.coordinations,
         districts: db.districts,
-        globalMetrics: db.globalMetrics,
+        globalMetrics: { ...db.globalMetrics, embajadoresActivos: db.users.filter(u=>u.active!==false && ['pastor','multiplicador'].includes(u.role)).length },
         regions: db.regions,
         schemaMetrics: db.schemaMetrics,
       },

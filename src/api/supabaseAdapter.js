@@ -46,8 +46,6 @@ const commentSelect = `
   )
 `;
 
-const PUBLISHER_ACCESS_KEY = 'ADMIN2026MISION';
-const PASTOR_ACCESS_KEY = 'IPUC2026MISION';
 const DEFAULT_PUBLIC_SITE_URL = 'https://somosmisioncolombia.com';
 const DISTRICT_REGION_MAP = {
   1: 'r4',
@@ -224,18 +222,6 @@ function emptySchemaMetrics() {
   };
 }
 
-function roleFromMetadata(meta = {}) {
-  if (
-    meta.rol === 'pastor' &&
-    (meta.pastor_access_key === PASTOR_ACCESS_KEY || meta.publisher_access_key === PUBLISHER_ACCESS_KEY)
-  ) return 'pastor';
-  return 'multiplicador';
-}
-
-function canPublishFromMetadata(meta = {}) {
-  return meta.publisher_access_key === PUBLISHER_ACCESS_KEY;
-}
-
 function cleanOptional(value) {
   const cleaned = String(value || '').trim();
   return cleaned || null;
@@ -321,7 +307,7 @@ function profilePayloadFromAuthUser(authUser = {}) {
     nombre: firstName,
     nombre_completo: fullName,
     email,
-    rol: roleFromMetadata(meta),
+    rol: 'multiplicador',
     region_id: cleanOptional(meta.region_id) || cleanOptional(regionFromDistrict(meta.district_id)),
     district_id: cleanOptional(meta.district_id),
     congregacion_id: meta.congregacion_id ? Number(meta.congregacion_id) : null,
@@ -331,7 +317,7 @@ function profilePayloadFromAuthUser(authUser = {}) {
     whatsapp: cleanProfileContact(meta.whatsapp) || cleanProfileContact(meta.celular) || null,
     avatar: initials(fullName),
     avatar_color: cleanOptional(meta.avatar_color) || '#1A237E',
-    can_publish: canPublishFromMetadata(meta),
+    can_publish: false,
     cuenta_activa: true,
   };
 }
@@ -353,19 +339,6 @@ function profileRowFromAuthUser(authUser) {
   };
 }
 
-async function ensureProfileForUser(client, authUser) {
-  if (!authUser?.id) return null;
-
-  const result = await client
-    .from('profiles')
-    .upsert(profilePayloadFromAuthUser(authUser), { onConflict: 'id', ignoreDuplicates: true });
-  unwrap(result, 'No se pudo guardar tu perfil. Intenta nuevamente.');
-  return unwrap(
-    await client.rpc('get_profile_private', { p_profile_id: authUser.id }),
-    'No se pudo recuperar el perfil guardado'
-  );
-}
-
 function normalizeProfile(row, stats = {}) {
   if (!row) return null;
   const profileComplete = computeProfileComplete(row);
@@ -376,6 +349,7 @@ function normalizeProfile(row, stats = {}) {
     name: row.nombre_completo,
     email: row.email,
     role: row.rol,
+    pastorStatus: row.pastor_status || null,
     region: row.region_id,
     regionName: row.regions?.name || row.region_id || 'Sin región',
     district: row.district_id,
@@ -700,11 +674,8 @@ async function getProfileBundle(client, profileId, authUser = null) {
     throw new ApiError(result.error.message || 'No se pudo cargar el perfil', result.error.status || 500, result.error);
   }
 
-  let row = result.data;
-  if (!row && resolvedAuthUser?.id === profileId) {
-    row = await ensureProfileForUser(client, resolvedAuthUser);
-  }
-  if (!row) throw new ApiError('Perfil no encontrado para esta cuenta', 404);
+  const row = result.data;
+  if (!row) throw new ApiError('No encontramos el perfil de esta cuenta. Solicita ayuda al equipo de la red.',404);
 
   const permissionResult = await client
     .from('profiles')
@@ -1116,6 +1087,9 @@ export function createSupabaseApi() {
       },
 
       async register(payload) {
+        // Do not submit to an older deployment whose auth trigger creates free-text churches.
+        const available = await client.from('congregations').select('id').eq('official_ipuc',true).eq('id',payload.congregationId).maybeSingle();
+        if(available.error || !available.data) throw new ApiError('No pudimos verificar la sede en el directorio. Intenta de nuevo en unos minutos.',503);
         const result = unwrap(
           await client.auth.signUp({
             email: payload.email,
@@ -1126,9 +1100,8 @@ export function createSupabaseApi() {
                 nombre_completo: payload.name,
                 referral_code: payload.referralCode || undefined,
                 nombre: payload.name?.split(' ')?.[0] || payload.name,
-                rol: payload.role,
-                pastor_access_key: payload.role === 'pastor' ? payload.accessKey : null,
-                publisher_access_key: payload.canPublish ? payload.accessKey : null,
+                rol: 'multiplicador',
+                pastor_requested: payload.pastorRequested === true,
                 region_id: payload.region || regionFromDistrict(payload.district),
                 district_id: payload.district,
                 congregacion_id: payload.congregationId || null,
@@ -1432,6 +1405,12 @@ export function createSupabaseApi() {
     },
 
     admin: {
+      async assignLegacyChurch(member,church) {
+        return unwrap(await client.rpc('assign_legacy_church', { p_member:member, p_church:church }), 'No se pudo asignar la congregación.');
+      },
+      async reviewPastor(member, approve) {
+        return unwrap(await client.rpc('review_pastor_request', { p_member: member, p_approve: approve }), 'No se pudo revisar la solicitud.');
+      },
       async followup(kind) {
         const rows = [];
         for (let offset = 0; ; offset += 500) {
@@ -1524,9 +1503,7 @@ export function createSupabaseApi() {
           cargo: hasCompletionPayload ? position : payload.position,
           celular: payload.phone === undefined ? undefined : cleanProfileContact(payload.phone),
           whatsapp: payload.phone === undefined ? undefined : cleanProfileContact(payload.phone),
-          congregacion: payload.congregation === undefined ? undefined : cleanProfileContact(payload.congregation),
-          region_id: payload.region,
-          district_id: payload.district,
+          congregacion_id: payload.congregationId ?? undefined,
         };
 
         if (hasCompletionPayload) {

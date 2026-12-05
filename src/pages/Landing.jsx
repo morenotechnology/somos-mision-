@@ -26,6 +26,7 @@ import PublicationMedia from '../components/content/PublicationMedia';
 import './social-feed.css';
 import BrandLogo from '../components/common/BrandLogo';
 import { LucideIcon } from '../components/common/LucideIcon';
+import { LandingWhatsApp } from '../components/common/WhatsAppWelcome';
 import HomeHero from '../components/landing/HomeHero';
 import CampaignHeader from '../components/landing/CampaignHeader';
 import regionAmazonica from '../assets/regiones/optimized/AMAZONICA_2.png';
@@ -961,6 +962,7 @@ export default function Landing({ previewOnly = false }) {
         {previewOnly ? (
           <>
             <HomeHero onRegister={toRegister} onLogin={toLogin} />
+            <LandingWhatsApp />
             <PreviewNewsSection items={previewItems} loading={previewLoading} onLogin={toLogin} onRegister={toRegister} homeOnly />
           </>
         ) : (

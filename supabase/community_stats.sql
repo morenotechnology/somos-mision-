@@ -17,15 +17,15 @@ end $$;
 -- Serialize changes to the singleton so simultaneous registrations cannot lose increments.
 lock table public.profiles in share row exclusive mode;
 insert into public.community_stats(id, active_multipliers)
-select 1, count(*) from public.profiles where cuenta_activa and rol = 'multiplicador'
+select 1, count(*) from public.profiles where cuenta_activa and rol in ('multiplicador','pastor')
 on conflict (id) do update set active_multipliers=excluded.active_multipliers, updated_at=now();
 
 create or replace function public.sync_community_stats()
 returns trigger language plpgsql security definer set search_path=public as $$
 declare delta integer := 0;
 begin
-  if TG_OP <> 'INSERT' and old.cuenta_activa and old.rol = 'multiplicador' then delta := delta - 1; end if;
-  if TG_OP <> 'DELETE' and new.cuenta_activa and new.rol = 'multiplicador' then delta := delta + 1; end if;
+  if TG_OP <> 'INSERT' and old.cuenta_activa and old.rol in ('multiplicador','pastor') then delta := delta - 1; end if;
+  if TG_OP <> 'DELETE' and new.cuenta_activa and new.rol in ('multiplicador','pastor') then delta := delta + 1; end if;
   if delta <> 0 then
     update public.community_stats set active_multipliers=active_multipliers + delta, updated_at=now() where id=1;
   end if;
