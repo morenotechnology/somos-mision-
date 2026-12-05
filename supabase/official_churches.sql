@@ -5,6 +5,7 @@ alter table public.congregations add column if not exists official_ipuc boolean 
   add column if not exists municipio text, add column if not exists departamento text;
 revoke insert, update, delete on public.congregations from public,anon,authenticated;
 create temp table church_input (id bigint primary key check(id<0), district text not null,nombre text not null,city text not null,department text not null) on commit drop;
+alter table pg_temp.church_input enable row level security;
 -- @CHURCH_INPUT@
 do $$ begin
   if (select count(*) from church_input)<>5189 or exists(select from church_input i left join public.districts d on d.id=i.district where d.id is null or d.region_id is null) then
@@ -28,6 +29,7 @@ end $$;
 create schema if not exists church_migration_private;
 revoke all on schema church_migration_private from public,anon,authenticated;
 create table if not exists church_migration_private.prior_functions (signature text primary key,definition text not null);
+alter table church_migration_private.prior_functions enable row level security;
 revoke all on church_migration_private.prior_functions from public,anon,authenticated;
 insert into church_migration_private.prior_functions select p.oid::regprocedure::text,pg_get_functiondef(p.oid) from pg_proc p
  where p.oid in(to_regprocedure('public.handle_new_user()'),to_regprocedure('public.sync_community_stats()')) on conflict do nothing;
@@ -45,8 +47,9 @@ create temp table normalized_church on commit drop as
 select id,district,pg_temp.church_fold(nombre) n,pg_temp.church_fold(city) city,
   regexp_replace(pg_temp.church_fold(nombre),' '||pg_temp.church_fold(department)||'$','') local_name
 from church_input;
+alter table pg_temp.normalized_church enable row level security;
 alter table normalized_church add column local_only text;
-update normalized_church set local_only=regexp_replace(local_name,'^('||city||case city when 'bucaramanga' then '|bmanga' when 'barranquilla' then '|bquilla' else '' end||') +','');
+update normalized_church set local_only=regexp_replace(local_name,'^('||city||case city when 'bucaramanga' then '|bmanga' when 'barranquilla' then '|bquilla' else '' end||') +','') where local_only is null;
 create index on normalized_church(district,n);
 create index on normalized_church(district,local_name);
 with previous as (
