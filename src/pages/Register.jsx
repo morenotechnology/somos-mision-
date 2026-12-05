@@ -127,7 +127,7 @@ export default function Register() {
       const pastorRequested = form.role === 'pastor' && pastorChoice === 'yes';
       const result = await api.auth.register({ ...form, role: 'multiplicador', pastorRequested,
         referralCode: invitation, district: 'd'+church.district, congregation: church.nombre, congregationId: church.id });
-      if (pastorRequested) toast.success('Solicitud recibida. Participas como multiplicador mientras el equipo verifica tu rol.');
+      if (pastorRequested) toast.success('Solicitud recibida. Tu rol pastoral queda pendiente de aprobación.');
       if (result.needsEmailConfirmation) {
         setBetaModal({
           needsEmailConfirmation: true,
@@ -209,7 +209,7 @@ export default function Register() {
               {step === 1 && <ChurchPicker value={church} onChange={setChurch} />}
               {step === 2 && <>
                 <FieldGroup label="¿Cómo participas en la red?"><AuthInput as="select" icon={ShieldCheck} value={form.role} onChange={e=>{set('role',e.target.value);setPastorChoice('');}}><option value="multiplicador">Soy multiplicador</option><option value="pastor">Soy pastor</option></AuthInput></FieldGroup>
-                {form.role === 'pastor' && <fieldset className="pastor-confirm"><legend>¿Eres pastor?</legend><p>El equipo de superadministración verificará tu solicitud. Mientras tanto puedes participar como multiplicador.</p>
+                {form.role === 'pastor' && <fieldset className="pastor-confirm"><legend>¿Eres pastor?</legend><p>La aprobación de tu rol pastoral se realiza después del registro. Mientras tanto, puedes participar como multiplicador.</p>
                 <label><input type="radio" name="pastor" checked={pastorChoice==='yes'} onChange={()=>setPastorChoice('yes')}/> Sí, solicito la verificación</label>
                 <label><input type="radio" name="pastor" checked={pastorChoice==='no'} onChange={()=>setPastorChoice('no')}/> No, registrarme como multiplicador</label></fieldset>}
                 <small className="registro-resumen">{churchDisplayName(church?.nombre)} · {churchDisplayName(church?.city)} · Distrito {church?.district}</small>

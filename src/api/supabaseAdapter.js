@@ -1479,7 +1479,7 @@ export function createSupabaseApi() {
         return bundle.user;
       },
 
-      async update(id, payload) {
+      async update(id, payload, { onlyIfChurchPending = false } = {}) {
         const hasCompletionPayload =
           Object.prototype.hasOwnProperty.call(payload, 'hasChurchRole') ||
           Object.prototype.hasOwnProperty.call(payload, 'socialUsername') ||
@@ -1513,7 +1513,9 @@ export function createSupabaseApi() {
         }
 
         const cleanUpdate = Object.fromEntries(Object.entries(update).filter(([, value]) => value !== undefined));
-        const result = await client.from('profiles').update(cleanUpdate).eq('id', id);
+        const write = client.from('profiles').update(cleanUpdate).eq('id', id);
+        // A concurrent assignment by the member or admin always wins over an old prompt.
+        const result = await (onlyIfChurchPending ? write.or('congregacion_id.is.null,congregacion_id.gte.0') : write);
         if (isProfileCompletionSchemaDrift(result.error) && hasCompletionPayload) {
           throw new ApiError('Falta ejecutar el parche SQL de completar perfil en Supabase.', 400, result.error);
         }

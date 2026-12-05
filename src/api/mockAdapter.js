@@ -1,3 +1,4 @@
+import { hasDirectoryChurch } from '../utils/churchAssignment';
 import {
   badges,
   comentarios,
@@ -459,9 +460,11 @@ export function createMockApi() {
         return resolve(searchRows(rows, params));
       },
       get: (id) => resolve(state.perfiles.find((profile) => profile.id === id)),
-      update: async (id, payload) => {
+      update: async (id, payload, { onlyIfChurchPending = false } = {}) => {
         const church=payload.congregationId && (await officialChurches()).find(c=>c.id===payload.congregationId);
         if (payload.congregationId && !church) throw new ApiError('Selecciona una iglesia del directorio.',400);
+        const existing = state.users.find(u => u.id === id || u.schemaId === id);
+        if (onlyIfChurchPending && hasDirectoryChurch(existing)) return resolve(existing);
         const index = state.perfiles.findIndex((profile) => profile.id === id);
         if (index >= 0) state.perfiles[index] = { ...state.perfiles[index], ...payload };
         const userIndex = state.users.findIndex((user) => user.schemaId === id || user.id === id);

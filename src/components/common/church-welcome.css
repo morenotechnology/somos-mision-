@@ -1,0 +1,26 @@
+.church-welcome {
+  position:fixed;inset:0;margin:auto;width:min(32rem,calc(100% - 24px));max-width:none;
+  max-height:90dvh;padding:0;border:0;border-radius:16px;background:#fff;color:#14254a;
+  box-shadow:0 16px 72px #07152b45;overflow:hidden;
+}
+.church-welcome[open] {display:flex;flex-direction:column}
+.church-welcome::backdrop {background:#08162bb8}
+.church-welcome__body {padding:24px;min-height:0;overflow:auto;overscroll-behavior:contain}
+.church-welcome header {margin-bottom:18px}
+.church-welcome header svg {color:#415477}
+.church-welcome h2 {margin:8px 0 4px;font-weight:820;font-size:1.65rem;line-height:1.15;letter-spacing:-.03em}
+.church-welcome h2:focus {outline:0}
+.church-welcome header p {font-size:.94rem;color:#475670;line-height:1.5}
+.church-welcome fieldset {min-width:0;padding:0;margin:0;border:0}
+.church-welcome footer {flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #dce2ea;padding:12px 24px}
+.church-welcome footer button {display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:44px;border-radius:10px;padding:8px 12px;color:#354967;font-weight:700;font-size:.88rem}
+.church-welcome footer button:last-child {background:#142957;color:white}
+.church-welcome footer button:hover:not(:disabled) {text-decoration:underline;text-underline-offset:3px}
+.church-welcome footer button:focus-visible {outline:3px solid #b58b24;outline-offset:2px}
+.church-welcome footer button:disabled {background:#edf0f5;color:#556277;cursor:not-allowed}
+.church-welcome__error {color:#8e2928;margin-top:12px;font-size:.9rem}
+@media(max-width:540px) {
+  .church-welcome {width:100%;margin:auto 0 0;border-radius:16px 16px 0 0;max-height:92dvh}
+  .church-welcome__body {padding:20px}
+  .church-welcome footer {padding:10px 16px max(12px,env(safe-area-inset-bottom))}
+}

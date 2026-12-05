@@ -9,6 +9,8 @@ export const useAppStore = create(
       session: null,
       isAuthenticated: false,
       authReady: false,
+      churchDeferredFor: null,
+      deferChurchForVisit: () => set({ churchDeferredFor: get().currentUser?.id ?? null }),
       sharedContent: [],
       completedMissions: [],
       xpNotification: { show: false, amount: 0 },
@@ -16,6 +18,7 @@ export const useAppStore = create(
       loginFromApi: (payload) => {
         set({
           currentUser: payload?.user || null,
+          churchDeferredFor: payload?.user?.id === get().currentUser?.id ? get().churchDeferredFor : null,
           session: payload?.session || null,
           isAuthenticated: Boolean(payload?.user),
           sharedContent: (payload?.sharedContentIds || []).map(String),
@@ -52,6 +55,7 @@ export const useAppStore = create(
             sharedContent: [],
             completedMissions: [],
             authReady: true,
+            churchDeferredFor: null,
           });
         }
       },

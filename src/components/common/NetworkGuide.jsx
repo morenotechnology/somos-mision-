@@ -11,7 +11,7 @@ const chapters = [
   { label: 'Pastores', title: 'Cómo verificar tu rol', intro: 'No necesitas una llave pastoral. La contraseña de tu cuenta sigue siendo privada.', entries: [
     [Church, 'Confirma que eres pastor', 'Al terminar el registro, elige «Soy pastor» y luego «Sí, solicito la verificación». También puedes elegir registrarte como multiplicador.'],
     [MessageCircle, 'Participa mientras esperas', 'Hasta que se revise tu solicitud, participas como multiplicador: puedes compartir noticias y completar misiones.'],
-    [UserCheck, 'El equipo verifica tu solicitud', 'Un superadmin revisa tu identidad y congregación. Si te aprueba, tu rol cambia a pastor; si no, sigues como multiplicador. La aprobación no da permisos para editar noticias.'],
+    [UserCheck, 'Después de la aprobación', 'Cuando se apruebe tu solicitud, tu rol cambiará a pastor. La aprobación no da permisos para editar noticias.'],
   ]},
   { label: 'Puntos XP', title: 'Qué suma puntos', intro: 'Tu total de XP determina tu nivel y tu puesto en el ranking.', entries: [
     [50, 'Compartir una publicación', 'Confirma el compartido en la red. La base habitual es de 50 XP y puede variar según la publicación y los bonos. Solo suma la primera vez.'],

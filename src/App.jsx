@@ -5,6 +5,7 @@ import { api } from './api';
 import { useAppStore } from './store/useAppStore';
 import WhatsAppWelcome from './components/common/WhatsAppWelcome';
 import NetworkGuide from './components/common/NetworkGuide';
+import { hasDirectoryChurch } from './utils/churchAssignment';
 import './registration-network.css';
 import AppLayout from './components/layout/AppLayout';
 import { canPublish, isSuperadmin } from './utils/permissions';
@@ -12,6 +13,7 @@ import { canPublish, isSuperadmin } from './utils/permissions';
 const Landing = lazy(() => import('./pages/Landing'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
+const ChurchWelcome = lazy(() => import('./components/common/ChurchWelcome'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const Hub = lazy(() => import('./pages/Hub'));
@@ -86,6 +88,20 @@ function HomeRoute() {
   return isAuthenticated ? <Navigate to="/noticias" replace /> : <Landing previewOnly />;
 }
 
+const noChurchPrompt = new Set(['/guia','/register','/registro','/crear-cuenta','/login','/ingresar','/signin','/reset-password','/restablecer-contrasena','/auth/callback','/recuperar','/forgot-password']);
+
+function EntryPrompts() {
+  const {pathname} = useLocation();
+  const ready = useAppStore(s => s.authReady);
+  const user = useAppStore(s => s.currentUser);
+  const deferred = useAppStore(s => s.churchDeferredFor);
+  const pending = ready && user?.id && deferred !== user.id && !hasDirectoryChurch(user) && !noChurchPrompt.has(pathname.replace(/\/+$/, ''));
+  return <>
+    <WhatsAppWelcome suspended={!ready || Boolean(pending)} />
+    {pending && <Suspense fallback={null}><ChurchWelcome key={user.id} user={user} /></Suspense>}
+  </>;
+}
+
 function AppSurfaces() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -94,7 +110,7 @@ function AppSurfaces() {
   return (
     <>
       <AuthBootstrap />
-      <WhatsAppWelcome />
+      <EntryPrompts />
       <Toaster
         position="top-right"
         toastOptions={{

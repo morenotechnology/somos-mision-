@@ -13,12 +13,12 @@ const link = <a className="network-action" href={destination.url} target="_blank
 export function LandingWhatsApp() {
   return <section className="network-invite"><MessageCircle size={32} aria-hidden="true"/><div><h2>{title}</h2><p>Recibe convocatorias y noticias de la Red de los 5000 Amigos.</p></div><div className="network-invite__links">{link}<GuideLink className="network-guide-link"><BookOpen size={17}/> Guía de la red</GuideLink></div></section>;
 }
-export default function WhatsAppWelcome() {
+export default function WhatsAppWelcome({ suspended = false }) {
   const dialog=useRef(null);
   const [never,setNever]=useState(false);
   const [done,setDone]=useState(()=>{try{return localStorage.getItem(key)==='off';}catch{return false;}});
   const {pathname}=useLocation();
-  const skip=['/guia','/reset-password','/restablecer-contrasena','/auth/callback','/recuperar','/forgot-password'].includes(pathname.replace(/\/+$/,''));
+  const skip=suspended || ['/guia','/reset-password','/restablecer-contrasena','/auth/callback','/recuperar','/forgot-password'].includes(pathname.replace(/\/+$/,''));
   useEffect(()=>{
     const el=dialog.current;
     if (!el || done || skip) return;
