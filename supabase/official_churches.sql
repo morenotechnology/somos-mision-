@@ -4,17 +4,21 @@ set local lock_timeout='5s';
 alter table public.congregations add column if not exists official_ipuc boolean not null default false,
   add column if not exists municipio text, add column if not exists departamento text;
 revoke insert, update, delete on public.congregations from public,anon,authenticated;
-create temp table church_input (id bigint primary key check(id<0), district text not null,nombre text not null,city text not null,department text not null) on commit drop;
-alter table pg_temp.church_input enable row level security;
--- @CHURCH_INPUT@
-do $$ begin
-  if (select count(*) from church_input)<>5189 or exists(select from church_input i left join public.districts d on d.id=i.district where d.id is null or d.region_id is null) then
-    raise exception 'Catálogo incompleto o distrito desconocido'; end if;
-  if exists(select from church_input i join public.congregations c using(id) where not c.official_ipuc or (c.nombre,c.district_id,c.municipio,c.departamento) is distinct from (i.nombre,i.district,i.city,i.department)) then raise exception 'Conflicto de identidad de sede'; end if;
-end $$;
-insert into public.congregations(id,district_id,region_id,nombre,municipio,departamento,official_ipuc)
-select i.id,i.district,d.region_id,i.nombre,i.city,i.department,true from church_input i join public.districts d on i.district=d.id
-on conflict(id) do nothing;
+-- A transaction-local JSON value needs neither a staging table nor client privileges.
+do $load_churches$
+declare rows_json jsonb := $church_rows$-- @CHURCH_INPUT@$church_rows$::jsonb;
+begin
+ if jsonb_array_length(rows_json)<>5189 then raise exception 'Catálogo incompleto'; end if;
+ insert into public.congregations(id,district_id,region_id,nombre,municipio,departamento,official_ipuc)
+ select (v->>0)::bigint,d.id,d.region_id,v->>2,v->>3,v->>4,true
+ from jsonb_array_elements(rows_json) v join public.districts d on d.id='d'||(v->>1)
+ on conflict(id) do nothing;
+ if (select count(distinct c.id) from jsonb_array_elements(rows_json) v
+     join public.congregations c on c.id=(v->>0)::bigint and c.official_ipuc
+     join public.districts d on d.id=c.district_id and d.region_id=c.region_id
+     where (c.district_id,c.nombre,c.municipio,c.departamento)=('d'||(v->>1),v->>2,v->>3,v->>4)) <> 5189
+ then raise exception 'El catálogo no coincide o falta un distrito'; end if;
+end $load_churches$;
 
 alter table public.profiles add column if not exists pastor_status text check(pastor_status in ('pending','approved','rejected')),
   add column if not exists pastor_reviewed_at timestamptz, add column if not exists pastor_reviewed_by uuid;
@@ -43,16 +47,13 @@ $$;
 -- Compare only within the declared district; accents and an IPUC prefix don't change identity.
 -- City-only/generic labels and multiple plausible destinations are never auto-assigned.
 lock table public.profiles in share row exclusive mode;
-create temp table normalized_church on commit drop as
-select id,district,pg_temp.church_fold(nombre) n,pg_temp.church_fold(city) city,
-  regexp_replace(pg_temp.church_fold(nombre),' '||pg_temp.church_fold(department)||'$','') local_name
-from church_input;
-alter table pg_temp.normalized_church enable row level security;
-alter table normalized_church add column local_only text;
-update normalized_church set local_only=regexp_replace(local_name,'^('||city||case city when 'bucaramanga' then '|bmanga' when 'barranquilla' then '|bquilla' else '' end||') +','') where local_only is null;
-create index on normalized_church(district,n);
-create index on normalized_church(district,local_name);
-with previous as (
+with names as materialized (
+ select id,district_id district,pg_temp.church_fold(nombre) n,pg_temp.church_fold(municipio) city,
+ regexp_replace(pg_temp.church_fold(nombre),' '||pg_temp.church_fold(departamento)||'$','') local_name
+ from public.congregations where official_ipuc
+), normalized_church as materialized (
+ select names.*,regexp_replace(local_name,'^('||city||case city when 'bucaramanga' then '|bmanga' when 'barranquilla' then '|bquilla' else '' end||') +','') local_only from names
+), previous as materialized (
  select p.*, pg_temp.church_fold(coalesce(nullif(btrim(p.congregacion),''),c.nombre)) term from public.profiles p
  left join public.congregations c on c.id=p.congregacion_id where not coalesce(c.official_ipuc,false)
 ), candidates as (
@@ -122,7 +123,16 @@ revoke all on function public.assign_legacy_church(uuid,bigint) from public,anon
 grant execute on function public.assign_legacy_church(uuid,bigint) to authenticated;
 
 -- @COMMUNITY_STATS@
-select (select count(*) from church_input) sedes,
+-- Abort instead of committing a private backup with ineffective access controls.
+do $$ begin
+ if exists(select from pg_class where oid in ('church_migration_private.prior_functions'::regclass,'church_migration_private.prior_affiliation'::regclass,'public.community_stats'::regclass) and not relrowsecurity)
+    or exists(select from (values ('anon'),('authenticated')) roles(r) where
+      has_schema_privilege(r,'church_migration_private','usage') or
+      has_table_privilege(r,'church_migration_private.prior_affiliation','select') or
+      has_table_privilege(r,'church_migration_private.prior_functions','select'))
+ then raise exception 'El respaldo no está protegido. No se activó el registro.'; end if;
+end $$;
+select (select count(*) from public.congregations where official_ipuc) sedes,
  (select count(*) from church_migration_private.prior_affiliation where assigned_id is not null) asignaciones_seguras,
  (select count(*) from public.profiles p where not exists(select from public.congregations c where c.id=p.congregacion_id and c.official_ipuc)) pendientes_de_confirmar,
  (select active_multipliers from public.community_stats where id=1) participantes_activos;
