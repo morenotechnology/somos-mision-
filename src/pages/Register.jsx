@@ -99,7 +99,7 @@ export default function Register() {
       toast.error('La contraseña debe tener mínimo 8 caracteres');
       return false;
     }
-    if (stepToValidate === 1 && !church) { toast.error('Selecciona una iglesia del directorio.'); return false; }
+    if (stepToValidate === 1 && !church) { toast.error('Selecciona tu sede o solicita agregar tu iglesia.'); return false; }
     if (stepToValidate === 2 && form.role === 'pastor' && !pastorChoice) { toast.error('Confirma cómo quieres registrarte.'); return false; }
     return true;
   };
@@ -126,7 +126,7 @@ export default function Register() {
     try {
       const pastorRequested = form.role === 'pastor' && pastorChoice === 'yes';
       const result = await api.auth.register({ ...form, role: 'multiplicador', pastorRequested,
-        referralCode: invitation, district: 'd'+church.district, congregation: church.nombre, congregationId: church.id });
+        referralCode: invitation, district: 'd'+church.district, congregation: church.proposed ? undefined : church.nombre, congregationId: church.id, churchProposal:church.proposed ? church : undefined });
       if (pastorRequested) toast.success('Solicitud recibida. Tu rol pastoral queda pendiente de aprobación.');
       if (result.needsEmailConfirmation) {
         setBetaModal({
@@ -162,7 +162,7 @@ export default function Register() {
           <div className="auth-card-header">
             {invitation && <p className="auth-eyebrow">Uno trae uno · Registro por invitación</p>}
             <h1>{['Únete a la red','Encuentra tu iglesia','Tu participación'][step]}</h1>
-            <p>{['Crea tu cuenta para participar desde tu congregación.','Elige la sede a la que asistes en el directorio oficial.','Confirma cómo participarás desde tu iglesia.'][step]}</p>
+            <p>{['Crea tu cuenta para participar desde tu congregación.','Busca tu sede. Si no aparece, puedes proponerla.','Confirma cómo participarás desde tu iglesia.'][step]}</p>
           </div>
 
           <nav className="registro-steps" aria-label="Pasos del registro">
@@ -206,7 +206,7 @@ export default function Register() {
                 </>
               )}
 
-              {step === 1 && <ChurchPicker value={church} onChange={setChurch} />}
+              {step === 1 && <ChurchPicker allowProposal value={church} onChange={setChurch} />}
               {step === 2 && <>
                 <FieldGroup label="¿Cómo participas en la red?"><AuthInput as="select" icon={ShieldCheck} value={form.role} onChange={e=>{set('role',e.target.value);setPastorChoice('');}}><option value="multiplicador">Soy multiplicador</option><option value="pastor">Soy pastor</option></AuthInput></FieldGroup>
                 {form.role === 'pastor' && <fieldset className="pastor-confirm"><legend>¿Eres pastor?</legend><p>La aprobación de tu rol pastoral se realiza después del registro. Mientras tanto, puedes participar como multiplicador.</p>

@@ -95,7 +95,7 @@ function EntryPrompts() {
   const ready = useAppStore(s => s.authReady);
   const user = useAppStore(s => s.currentUser);
   const deferred = useAppStore(s => s.churchDeferredFor);
-  const pending = ready && user?.id && deferred !== user.id && !hasDirectoryChurch(user) && !noChurchPrompt.has(pathname.replace(/\/+$/, ''));
+  const pending = ready && user?.id && deferred !== user.id && !hasDirectoryChurch(user) && user.churchProposal?.status !== 'pending' && !noChurchPrompt.has(pathname.replace(/\/+$/, ''));
   return <>
     <WhatsAppWelcome suspended={!ready || Boolean(pending)} />
     {pending && <Suspense fallback={null}><ChurchWelcome key={user.id} user={user} /></Suspense>}

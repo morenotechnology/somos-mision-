@@ -54,3 +54,12 @@
   .sede-chevron {display:none}
   .sede-results button {gap:6px}
 }
+.sede-proposal {display:grid;gap:10px;color:#192b49}
+.sede-proposal h3 {font-size:1.12rem;font-weight:780}
+.sede-proposal p {color:#485771;font-size:.88rem}
+.sede-proposal label {display:grid;gap:4px;font-size:.87rem;font-weight:650}
+.sede-proposal input,.sede-proposal select {border:1px solid #899aaf;border-radius:8px;background:white;min-height:44px;padding:7px 10px;width:100%;font:inherit;font-size:1rem}
+.sede-proposal>div {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sede-proposal button {min-height:44px;padding:8px 10px;text-decoration:underline;text-underline-offset:3px}
+.sede-proposal button:last-child {background:#142957;color:white;border-radius:8px;text-decoration:none}
+.sede-proposal button:disabled {background:#e8edf2;color:#566477}

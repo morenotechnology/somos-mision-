@@ -22,7 +22,15 @@ import {
 } from '../data/mockData';
 import { ApiError } from './httpClient';
 import { missionWeekStart } from '../utils/missionWeek';
-import { officialChurches } from '../utils/churchCatalog';
+import { officialChurches, directoryRow, foldChurch } from '../utils/churchCatalog';
+
+const directoryExtra=[[-125306230350138,19,'IPUC Asturias','Cartagena','Bolívar']];
+async function allChurches(){return [...await officialChurches(),...directoryExtra.map(directoryRow)];}
+function proposal(p) {
+  const text=(k,min,max)=>{const s=String(p?.[k]||'').trim();if(s.length<min||s.length>max)throw new ApiError('Revisa los datos de la iglesia.',400);return s;};
+  if(!/^([1-9]|[12][0-9]|3[0-5])$/.test(String(p?.district))) throw new ApiError('Distrito inválido.',400);
+  return {nombre:text('nombre',3,120),city:text('city',2,80),department:text('department',2,80),district:String(p.district),requestId:crypto.randomUUID(),status:'pending'};
+}
 import { referralXP } from '../utils/referral';
 
 const delay = Number(import.meta.env.VITE_MOCK_LATENCY_MS || 120);
@@ -245,6 +253,7 @@ async function resolve(data) {
 export function createMockApi() {
   return {
     health: () => resolve({ app: 'Somos Misión local mock', status: 'ok' }),
+    directoryAdditions: () => resolve(directoryExtra),
     community: {
       getStats: () => resolve({ activeMultipliers: state.users.filter((user) => ['multiplicador','pastor'].includes(user.role) && user.active !== false).length }),
     },
@@ -264,8 +273,9 @@ export function createMockApi() {
       register: async (payload) => {
         if (state.users.some(user => user.email?.toLowerCase() === payload.email?.trim().toLowerCase())) throw new ApiError('Ya existe una cuenta con ese correo.', 400);
         const role = 'multiplicador';
-        const selectedCongregation = (await officialChurches()).find(c=>c.id===payload.congregationId);
-        if (!selectedCongregation) throw new ApiError('Selecciona una iglesia del directorio.',400);
+        const selectedCongregation = (await allChurches()).find(c=>c.id===payload.congregationId);
+        const pending=!selectedCongregation && !payload.congregationId && payload.churchProposal ? proposal(payload.churchProposal) : null;
+        if (!selectedCongregation && !pending) throw new ApiError('Selecciona una iglesia del directorio.',400);
         const user = {
           id: `u${state.users.length + 1}`,
           schemaId: crypto.randomUUID(),
@@ -275,9 +285,10 @@ export function createMockApi() {
           role,
           canPublish: false,
           pastorStatus: payload.pastorRequested ? 'pending' : null,
-          region: regionFromDistrict('d'+selectedCongregation.district),
-          district: 'd'+selectedCongregation.district,
-          congregation: selectedCongregation.nombre,
+          churchProposal:pending,
+          region: selectedCongregation ? regionFromDistrict('d'+selectedCongregation.district) : null,
+          district: selectedCongregation ? 'd'+selectedCongregation.district : null,
+          congregation: selectedCongregation?.nombre || '',
           congregationId: selectedCongregation?.id || null,
           xp: 0,
           level: 1,
@@ -398,9 +409,21 @@ export function createMockApi() {
     },
 
     admin: {
+      reviewChurch: async(member,request,approve,existing=null)=>{
+        if(state.currentUser?.role!=='admin'||state.currentUser.active===false) throw new ApiError('Solo superadmin.',403);
+        const u=state.users.find(x=>x.id===member), p=u?.churchProposal;
+        if(!p||p.status!=='pending'||p.requestId!==request||hasDirectoryChurch(u)) throw new ApiError('La solicitud ya cambió.',409);
+        if(!approve){p.status='rejected';return resolve(null);}
+        const all=await allChurches(), same=s=>foldChurch(s).replace(/^ipuc /,'');
+        let c=existing ? all.find(x=>x.id===existing) : all.find(x=>String(x.district)===p.district && same(x.nombre)===same(p.nombre) && same(x.city)===same(p.city) && same(x.department)===same(p.department));
+        if(!c && existing) throw new ApiError('Sede no válida.',400);
+        if(!c){const row=[-300000000000000-directoryExtra.length,Number(p.district),p.nombre,p.city,p.department];directoryExtra.push(row);c=directoryRow(row);}
+        Object.assign(u,{churchProposal:null,congregationId:c.id,congregation:c.nombre,district:'d'+c.district,region:regionFromDistrict('d'+c.district)});
+        return resolve(c.id);
+      },
       assignLegacyChurch: async (member,id) => {
         if(state.currentUser?.role!=='admin' || state.currentUser.active===false) throw new ApiError('Solo superadmin.',403);
-        const u=state.users.find(x=>x.id===member), c=(await officialChurches()).find(x=>x.id===id);
+        const u=state.users.find(x=>x.id===member), c=(await allChurches()).find(x=>x.id===id);
         if (!u || Number(u.congregationId)<0 || !c) throw new ApiError('No se puede asignar la sede.',409);
         Object.assign(u,{congregationId:c.id,congregation:c.nombre,district:'d'+c.district,region:regionFromDistrict('d'+c.district)});return resolve(true);
       },
@@ -461,9 +484,10 @@ export function createMockApi() {
       },
       get: (id) => resolve(state.perfiles.find((profile) => profile.id === id)),
       update: async (id, payload, { onlyIfChurchPending = false } = {}) => {
-        const church=payload.congregationId && (await officialChurches()).find(c=>c.id===payload.congregationId);
+        const church=payload.congregationId && (await allChurches()).find(c=>c.id===payload.congregationId);
         if (payload.congregationId && !church) throw new ApiError('Selecciona una iglesia del directorio.',400);
         const existing = state.users.find(u => u.id === id || u.schemaId === id);
+        if(payload.churchProposal && (existing?.id!==state.currentUser?.id || hasDirectoryChurch(existing) || existing?.churchProposal?.status==='pending')) throw new ApiError('No se pudo proponer esa sede.',409);
         if (onlyIfChurchPending && hasDirectoryChurch(existing)) return resolve(existing);
         const index = state.perfiles.findIndex((profile) => profile.id === id);
         if (index >= 0) state.perfiles[index] = { ...state.perfiles[index], ...payload };
@@ -474,6 +498,7 @@ export function createMockApi() {
             Object.prototype.hasOwnProperty.call(payload, 'socialUsername');
           const nextUser = {
             ...state.users[userIndex],
+            ...(payload.churchProposal ? {churchProposal:proposal(payload.churchProposal)} : church ? {churchProposal:null} : {}),
             ...(payload.name ? { name: payload.name } : {}),
             ...(payload.phone ? { phone: payload.phone } : {}),
             ...(church ? { congregation: church.nombre, congregationId:church.id, district:'d'+church.district, region:regionFromDistrict('d'+church.district) } : {}),

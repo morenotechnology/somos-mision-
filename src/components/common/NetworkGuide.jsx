@@ -4,7 +4,7 @@ import './network-guide.css';
 
 const chapters = [
   { label: 'Primeros pasos', title: 'Tu iglesia en la red', intro: 'El registro te conecta con tu congregación para participar desde tu sede.', entries: [
-    [Church, 'Elige tu sede', 'En «Unirme ahora», completa tus datos. Busca tu iglesia por nombre o municipio y comprueba el distrito antes de elegir.'],
+    [Church, 'Elige tu sede', 'Busca por nombre o municipio y comprueba el distrito. Si no hay coincidencias, elige «Agregar mi iglesia». Puedes terminar el registro y participar mientras la sede se verifica.'],
     [Send, 'Participa en Noticias', 'Reacciona, comenta o responde a otros miembros. Para compartir una publicación, usa el botón de compartir de la red.'],
     [Camera, 'Completa Mi perfil', 'Puedes subir tu foto, consultar tus insignias y corregir tu congregación. Los avisos y convocatorias están en la comunidad de WhatsApp de la portada.'],
   ]},

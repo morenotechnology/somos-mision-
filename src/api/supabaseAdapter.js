@@ -350,6 +350,7 @@ function normalizeProfile(row, stats = {}) {
     email: row.email,
     role: row.rol,
     pastorStatus: row.pastor_status || null,
+    churchProposal: row.church_proposal || null,
     region: row.region_id,
     regionName: row.regions?.name || row.region_id || 'Sin región',
     district: row.district_id,
@@ -1024,6 +1025,7 @@ export function createSupabaseApi() {
 
   return {
     health: async () => ({ app: 'Somos Misión · Supabase', status: 'ok' }),
+    directoryAdditions: async () => unwrap(await client.rpc('directory_additions'), 'No se pudieron consultar las nuevas sedes.'),
 
     community: {
       async getStats() {
@@ -1088,8 +1090,10 @@ export function createSupabaseApi() {
 
       async register(payload) {
         // Do not submit to an older deployment whose auth trigger creates free-text churches.
-        const available = await client.from('congregations').select('id').eq('official_ipuc',true).eq('id',payload.congregationId).maybeSingle();
-        if(available.error || !available.data) throw new ApiError('No pudimos verificar la sede en el directorio. Intenta de nuevo en unos minutos.',503);
+        if (!payload.churchProposal) {
+          const available = await client.from('congregations').select('id').eq('official_ipuc',true).eq('id',payload.congregationId).maybeSingle();
+          if(available.error || !available.data) throw new ApiError('No pudimos verificar la sede en el directorio. Intenta de nuevo en unos minutos.',503);
+        }
         const result = unwrap(
           await client.auth.signUp({
             email: payload.email,
@@ -1105,6 +1109,7 @@ export function createSupabaseApi() {
                 region_id: payload.region || regionFromDistrict(payload.district),
                 district_id: payload.district,
                 congregacion_id: payload.congregationId || null,
+                church_proposal: payload.churchProposal || undefined,
                 congregacion: payload.congregation?.trim(),
                 celular: payload.phone,
                 whatsapp: payload.phone,
@@ -1405,6 +1410,9 @@ export function createSupabaseApi() {
     },
 
     admin: {
+      async reviewChurch(member,request,approve,existing=null) {
+        return unwrap(await client.rpc('review_church_proposal',{p_member:member,p_request:request,p_approve:approve,p_existing:existing}), 'No se pudo revisar la iglesia.');
+      },
       async assignLegacyChurch(member,church) {
         return unwrap(await client.rpc('assign_legacy_church', { p_member:member, p_church:church }), 'No se pudo asignar la congregación.');
       },
@@ -1480,6 +1488,9 @@ export function createSupabaseApi() {
       },
 
       async update(id, payload, { onlyIfChurchPending = false } = {}) {
+        if (payload.churchProposal) {
+          unwrap(await client.rpc('propose_my_church',{p:payload.churchProposal}),'No se pudo enviar la solicitud.');
+        }
         const hasCompletionPayload =
           Object.prototype.hasOwnProperty.call(payload, 'hasChurchRole') ||
           Object.prototype.hasOwnProperty.call(payload, 'socialUsername') ||
@@ -1515,7 +1526,7 @@ export function createSupabaseApi() {
         const cleanUpdate = Object.fromEntries(Object.entries(update).filter(([, value]) => value !== undefined));
         const write = client.from('profiles').update(cleanUpdate).eq('id', id);
         // A concurrent assignment by the member or admin always wins over an old prompt.
-        const result = await (onlyIfChurchPending ? write.or('congregacion_id.is.null,congregacion_id.gte.0') : write);
+        const result = Object.keys(cleanUpdate).length ? await (onlyIfChurchPending ? write.or('congregacion_id.is.null,congregacion_id.gte.0') : write) : {data:null,error:null};
         if (isProfileCompletionSchemaDrift(result.error) && hasCompletionPayload) {
           throw new ApiError('Falta ejecutar el parche SQL de completar perfil en Supabase.', 400, result.error);
         }

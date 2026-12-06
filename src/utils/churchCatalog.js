@@ -1,12 +1,12 @@
 export const foldChurch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 let catalog;
+export function directoryRow([id, district, nombre, city, department]) {
+  return {id, district, nombre, city, department, label:foldChurch(nombre), terms:foldChurch([nombre,city,department,'Distrito',district].join(' '))};
+}
 export async function officialChurches() {
   if (!catalog) catalog = import('../data/ipuc-catalog.json').then(({ default: rows }) =>
-    rows.map(([id, district, nombre, city, department]) => ({
-      id, district, nombre, city, department,
-      label: foldChurch(nombre), terms: foldChurch([nombre,city,department,'Distrito',district].join(' ')),
-    }))).catch(error => { catalog = null; throw error; });
+    rows.map(directoryRow)).catch(error => { catalog = null; throw error; });
   return catalog;
 }
 

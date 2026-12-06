@@ -11,6 +11,7 @@ import { useFollowup } from '../components/admin/useFollowup';
 import { OutreachControl, ReferralReport } from '../components/admin/NetworkFollowup';
 import { directoryGroup, directoryGroups, groupDimensions, invitationUrl } from '../utils/communityDirectory';
 import ChurchReview from '../components/admin/ChurchReview';
+import ChurchProposals from '../components/admin/ChurchProposals';
 import './admin-export.css';
 
 const adminTabs = [
@@ -190,7 +191,8 @@ export default function Admin() {
         ))}
       </div>}
 
-      {!loading && !loadError && tab==='churches' && <ChurchReview users={payload.users} onAssigned={async(id,church)=>{
+      {!loading && !loadError && tab==='churches' && <ChurchProposals users={payload.users} onReviewed={(id,c)=>setPayload(p=>({...p,users:p.users.map(u=>u.id!==id?u:c?{...u,churchProposal:null,congregationId:c.id,congregation:c.nombre,district:'d'+c.district,districtName:'Distrito '+c.district}:{...u,churchProposal:{...u.churchProposal,status:'rejected'}})}))}/>}
+      {!loading && !loadError && tab==='churches' && <ChurchReview users={payload.users.filter(u=>u.churchProposal?.status!=='pending')} onAssigned={async(id,church)=>{
         setPayload(p=>({...p,users:p.users.map(u=>u.id===id?{...u,congregationId:church.id,congregation:church.nombre,district:'d'+church.district,districtName:'Distrito '+church.district}:u)}));
         try { const users=await api.perfiles.list({sort:'registered_desc'});setPayload(p=>({...p,users:users.map(normalizeAdminUser)})); } catch {toast.error('La sede se guardó. Actualiza el panel para refrescar la región.');}
       }}/>}

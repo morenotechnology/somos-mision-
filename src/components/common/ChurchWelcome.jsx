@@ -27,12 +27,12 @@ export default function ChurchWelcome({ user }) {
     setBusy(true);
     setError('');
     try {
-      const saved = await api.perfiles.update(user.id, { congregationId: church.id }, { onlyIfChurchPending: true });
+      const saved = await api.perfiles.update(user.id, church.proposed ? {churchProposal:church} : { congregationId: church.id }, { onlyIfChurchPending: true });
       const store = useAppStore.getState();
       if (store.currentUser?.id !== user.id) return;
-      if (saved?.id !== user.id || !hasDirectoryChurch(saved)) throw new Error('Sede sin confirmar');
+      if (saved?.id !== user.id || (!hasDirectoryChurch(saved) && saved.churchProposal?.status!=='pending')) throw new Error('Sede sin confirmar');
       store.setCurrentUser(saved);
-      toast.success(Number(saved.congregationId) === church.id ? 'Tu sede quedó confirmada.' : 'Tu perfil ya tenía una sede confirmada. Se conservó esa sede.');
+      toast.success(saved.churchProposal?.status==='pending' ? 'Solicitud de iglesia enviada.' : Number(saved.congregationId) === church.id ? 'Tu sede quedó confirmada.' : 'Tu perfil ya tenía una sede confirmada. Se conservó esa sede.');
     } catch {
       setError('No pudimos confirmar la sede. Revisa tu conexión y vuelve a intentarlo.');
     } finally {
@@ -49,13 +49,14 @@ export default function ChurchWelcome({ user }) {
         <p id="confirm-church-intro">Elige la sede del directorio IPUC que debe aparecer en tu perfil.</p>
       </header>
       <fieldset disabled={busy}>
-        <ChurchPicker previous={cleanProfileContact(user.congregation)} value={church} onChange={value=>{setChurch(value);setError('');}} />
+        {user.churchProposal?.status==='rejected' && <p className="sede-previous">No se aprobó «{user.churchProposal.nombre}». Puedes elegir otra sede o corregir los datos.</p>}
+        <ChurchPicker allowProposal previous={cleanProfileContact(user.congregation)} value={church} onChange={value=>{setChurch(value);setError('');}} />
       </fieldset>
       {error && <p className="church-welcome__error" role="alert">{error}</p>}
     </div>
     <footer>
       <button type="button" onClick={defer} disabled={busy}>Más tarde</button>
-      <button type="button" onClick={confirm} disabled={!church || busy}><Check size={17} aria-hidden="true"/>{busy ? 'Guardando…' : 'Confirmar mi sede'}</button>
+      <button type="button" onClick={confirm} disabled={!church || busy}><Check size={17} aria-hidden="true"/>{busy ? 'Guardando…' : church?.proposed ? 'Enviar solicitud' : 'Confirmar mi sede'}</button>
     </footer>
   </dialog>;
 }

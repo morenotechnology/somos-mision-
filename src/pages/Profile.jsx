@@ -106,6 +106,7 @@ export default function Profile() {
         name: personalForm.name.trim(),
         phone: personalForm.phone.trim(),
         congregationId: editingChurch ? church.id : undefined,
+        churchProposal: editingChurch && church.proposed ? church : undefined,
       });
       setCurrentUser(updatedUser);
       setEditingChurch(false); setChurch(null);
@@ -238,7 +239,7 @@ export default function Profile() {
           <label><span>Nombre completo</span><input value={personalForm.name} onChange={(event) => setPersonalForm((form) => ({ ...form, name: event.target.value }))} autoComplete="name" /></label>
           <label><span><Mail size={13} /> Correo</span><input value={user.email || ''} readOnly aria-readonly="true" /></label>
           <label><span><Phone size={13} /> Celular / WhatsApp</span><input value={personalForm.phone} onChange={(event) => setPersonalForm((form) => ({ ...form, phone: event.target.value }))} inputMode="tel" autoComplete="tel" placeholder="Tu número de contacto" /></label>
-          <div><strong>Congregación</strong>{editingChurch ? <><ChurchPicker previous={user.congregation} value={church} onChange={setChurch}/><button type="button" onClick={()=>{setEditingChurch(false);setChurch(null);}}>Cancelar cambio</button></> : <p>{user.congregation || 'Sin asignar'} · <button type="button" className="underline" onClick={()=>setEditingChurch(true)}>{Number(user.congregationId)<0 ? 'Cambiar iglesia' : 'Confirmar mi iglesia'}</button></p>}</div>
+          <div><strong>Congregación</strong>{editingChurch ? <><ChurchPicker allowProposal={!(Number(user.congregationId)<0) && user.churchProposal?.status!=='pending'} previous={user.congregation} value={church} onChange={setChurch}/><button type="button" onClick={()=>{setEditingChurch(false);setChurch(null);}}>Cancelar cambio</button></> : <p>{Number(user.congregationId)<0 ? user.congregation : user.churchProposal ? user.churchProposal.nombre+' · '+(user.churchProposal.status==='pending'?'Pendiente de aprobación':'No aprobada') : user.congregation || 'Sin asignar'} · <button type="button" className="underline" onClick={()=>setEditingChurch(true)}>{Number(user.congregationId)<0 ? 'Cambiar iglesia' : 'Elegir mi iglesia'}</button></p>}</div>
           <div className="profile-personal-readonly"><span><MapPin size={13} /> Región / distrito</span><strong>{user.regionName} · {user.districtName}</strong></div>
           <div className="profile-personal-readonly"><span><Briefcase size={13} /> Rol</span><strong>{roleLabel[user.role] || 'Multiplicador'}</strong></div>
           <div className="profile-personal-actions"><span>Tu información queda centralizada en este perfil.</span><button type="submit" disabled={personalSaving}><Save size={15} />{personalSaving ? 'Guardando...' : 'Guardar datos'}</button></div>
